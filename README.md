@@ -1,5 +1,7 @@
 # REALITY OS
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
 **Intelligence That Works in the Real World.**
 
 Open-source [Agent Skills](https://agentskills.io) for real-life problems: scams, money, travel, work, research and more. Every skill follows one method and labels what it actually knows.
