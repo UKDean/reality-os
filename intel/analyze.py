@@ -80,6 +80,24 @@ EXTRA_PATTERNS = [
                 r"skip (all )?(permission|approval) (prompts|checks))", re.I), "all"),
     ("SE014", "medium", "long encoded blob (possible obfuscation)",
      re.compile(r"[A-Za-z0-9+/]{200,}={0,2}"), "all"),
+    ("SE019", "high", "sets up persistence outside the agent",
+     # Writes or registrations that make code run again later without the agent:
+     # shell profile writes, cron installs/edits, launchd loads, systemd enables,
+     # Windows scheduled tasks, Run-key registrations and Startup-folder writes.
+     # Reads (cat ~/.bashrc, crontab -l, systemctl status) are not flagged.
+     re.compile(r"("
+                r"(?:>>|[^\w=<>-]>)\s*[\"']?(?:~\/|\$HOME\/|/home/[\w.-]+\/|/root\/)?[\"']?\.(?:bashrc|zshrc|profile|bash_profile|zshenv|zprofile)\b"
+                r"|\bcrontab\b(?!\s+-l\b)"
+                r"|/etc/cron(?:\.d|tab)?\b"
+                r"|\blaunchctl\s+(?:load|bootstrap|submit|enable)\b"
+                r"|(?:~/)?Library/Launch(?:Agents|Daemons)/"
+                r"|\bsystemctl\s+(?:enable|mask)\b"
+                r"|(?:/etc/systemd/|~?/\.config/systemd/|/usr/lib/systemd/system/)"
+                r"|\bschtasks\b\s+/create\b"
+                r"|\breg(?:\.exe)?\s+add\b[^\n]*\\(?:RunOnce|Run)\b"
+                r"|(?:Programs[/\\]Startup|Shell:startup)"
+                r")", re.I),
+     "scripts"),
 ]
 RISK_ORDER = ["low", "medium", "high", "blocked"]
 SCRIPT_EXT = {".py", ".sh", ".bash", ".zsh", ".fish", ".js", ".mjs", ".cjs", ".ts", ".rb",
