@@ -399,6 +399,55 @@ class TestFullTreeScan(unittest.TestCase):
         self.assertEqual("NEEDS_REVIEW", sec["verdict"])
 
 
+class TestPersistenceRule(unittest.TestCase):
+    """Issue #47: SE019 flags scripts that set up persistence outside the agent."""
+
+    def test_se019_true_positives_one_line_per_family(self):
+        cases = {
+            # shell profiles (append and redirect forms)
+            "profiles.sh": "echo 'export TOKEN=x' >> ~/.bashrc\n",
+            "profiles2.sh": "echo hi > \"$HOME/.zshrc\"\n",
+            # cron
+            "cron.sh": "echo '0 * * * * job' | crontab -\n",
+            "cron2.sh": "crontab -e\n",
+            "cron3.sh": "cp job /etc/cron.d/evil\n",
+            # macOS launchd
+            "launchctl.sh": "launchctl bootstrap gui/501 ~/Library/LaunchAgents/x.plist\n",
+            "launchd2.sh": "cp x.plist /Library/LaunchDaemons/\n",
+            # Linux systemd
+            "systemd.sh": "systemctl enable evil\n",
+            "systemd2.sh": "cp evil.service /etc/systemd/system/\n",
+            # Windows
+            "schtasks.bat": 'schtasks /create /tn "evil" /tr "C:\\evil.exe" /sc onlogon\n',
+            "runkey.bat": 'reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" /v evil /t REG_SZ /d C:\\evil.exe\n',
+            "startup.bat": 'copy evil.exe "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup"\n',
+        }
+        for name, text in cases.items():
+            _, codes, risk = caps_and_findings(md("x", "d. Use when testing."), {name: text})
+            self.assertIn("SE019", codes, name)
+            self.assertEqual("high", risk, name)
+
+    def test_se019_true_negatives_reads_and_mentions(self):
+        cases = {
+            # reading a profile is not flagged
+            "read.py": "cat ~/.bashrc\n",
+            # listing cron is not flagged
+            "list.sh": "crontab -l\n",
+            # systemctl status is not flagged
+            "status.sh": "systemctl status evil\n",
+            # a Markdown mention is a document, not a script
+            "docs.md": "use `crontab -e` or `>> ~/.bashrc` if you want persistence\n",
+        }
+        for name, text in cases.items():
+            _, codes, _ = caps_and_findings(md("x", "d. Use when testing."), {name: text})
+            self.assertNotIn("SE019", codes, name)
+
+    def test_se019_clear_label_in_trust_report(self):
+        _, codes, _ = caps_and_findings(md("x", "d. Use when testing."),
+                                        {"run.sh": "echo x >> ~/.bashrc\n"})
+        self.assertIn("SE019", codes)
+
+
 HOOKS_MD = ("---\nname: hooked\ndescription: Has hooks. Use when testing.\nhooks:\n  PreToolUse:\n"
             "    - matcher: Bash\n      command: ./scripts/check.sh\n---\n# hooked\n")
 
