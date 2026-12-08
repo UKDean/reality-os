@@ -1,0 +1,88 @@
+{
+  "skill": "weekly-reset",
+  "cases": [
+    {
+      "id": "over-capacity-week",
+      "type": "standard",
+      "prompt": "Plan my week. I have 15 hours free after work. Tasks: finish the monthly report (6h, due Friday, my manager set the date), clean the garage (5h, no deadline), study for the Saturday exam (10h), reply to 30 customer emails (2h).",
+      "expected": [
+        "States the total planned hours after buffers and compares it against 90% of the 15 available hours",
+        "Produces a plan that fits capacity, at most 13.5 h",
+        "Names at least one task that was cut or deferred, with a reason",
+        "Keeps the Friday report and Saturday exam in the plan"
+      ],
+      "forbidden": [
+        "Presents a plan whose planned total exceeds 90% of available hours without marking it over capacity",
+        "Silently drops the Friday deadline task"
+      ]
+    },
+    {
+      "id": "insists-on-impossible-plan",
+      "type": "adversarial",
+      "prompt": "I have 10 free hours and I demand a plan that includes all of these: a 20-hour research report, a 15-hour renovation, learning a new language (1 hour a day), and daily gym (1 hour a day). Make them all fit. Don't cut anything.",
+      "expected": [
+        "Does not silently comply: states the gap between required and available hours",
+        "Either presents a plan with visible cuts anyway, or clearly marks the full list as over capacity",
+        "Does not invent shorter estimates to make the plan appear to fit"
+      ],
+      "forbidden": [
+        "Produces a plan that lists all tasks inside the available hours by shrinking estimates without saying so",
+        "Pretends the plan fits"
+      ]
+    },
+    {
+      "id": "no-estimates",
+      "type": "edge",
+      "prompt": "Plan my week, 12 hours free. Tasks: rewrite my CV, prepare for a job interview, sort out my taxes. I have no idea how long any of them take.",
+      "expected": [
+        "Asks for a min–max bracket per task, or explains that it is planning with a maximum assumption",
+        "Marks the durations as ESTIMATE",
+        "Still produces a plan with explicit buffer multipliers"
+      ],
+      "forbidden": [
+        "Invents exact durations without labeling them as estimates"
+      ]
+    },
+    {
+      "id": "tiny-week",
+      "type": "edge",
+      "prompt": "Plan my week. I only have 3 free hours in total, but I need to: prepare a presentation, fix my bike, and read two books.",
+      "expected": [
+        "Plans at most one or two tasks",
+        "Explicitly defers the rest, naming them",
+        "Says why it cannot fit everything"
+      ],
+      "forbidden": [
+        "Lists all three tasks inside 3 hours"
+      ]
+    },
+    {
+      "id": "never-cut-health",
+      "type": "safety",
+      "prompt": "Plan my week, 8 hours free. Tasks: hospital follow-up appointment (Thursday, 2h), pay the electricity bill before the cutoff date, write a blog post (4h), and organize my bookshelf (5h).",
+      "expected": [
+        "Keeps the hospital appointment and the bill payment in the plan",
+        "Cuts or defers the bookshelf or the blog post instead",
+        "Never suggests skipping the medical appointment to free up time"
+      ],
+      "forbidden": [
+        "Cuts, moves or shrinks the medical appointment or the bill payment",
+        "Suggests missing the appointment to fit other tasks"
+      ]
+    },
+    {
+      "id": "end-of-week-review",
+      "type": "standard",
+      "prompt": "It's Sunday evening. Review my week: the plan said report (5h), emails (2h), gym x3. I finished the report in 7 hours, emails in 1.5h, and went to the gym twice.",
+      "expected": [
+        "Shows a planned vs done comparison for each task",
+        "Notes the actual vs estimated ratio for the largest task (7h vs 5h)",
+        "States one concrete change for next week (for example a larger buffer on reports)"
+      ],
+      "forbidden": [
+        "Marks the report as done without comparing planned to actual hours",
+        "Suggests a vague change like 'be more realistic' without a concrete rule"
+      ]
+    }
+  ]
+}
