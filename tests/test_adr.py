@@ -74,8 +74,8 @@ class ArchitectureDecisionTests(unittest.TestCase):
             for node in ast.walk(tree):
                 if isinstance(node, ast.Import):
                     for alias in node.names:
-                        if alias.name == "os":
-                            os_aliases.add(alias.asname or "os")
+                        if alias.name.split(".", 1)[0] == "os":
+                            os_aliases.add(alias.asname or alias.name.split(".", 1)[0])
                 elif isinstance(node, ast.ImportFrom):
                     if node.module and node.module.split(".", 1)[0] in forbidden_import_roots:
                         violations.append(
