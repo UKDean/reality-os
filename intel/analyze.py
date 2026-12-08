@@ -235,9 +235,17 @@ def security_scan(skill_md: str, texts: dict, fields: dict) -> tuple[str, list[d
         if _gates.HIDDEN_CHARS.search(text):
             add("SE003", "blocked", name, "hidden or bidirectional unicode characters")
         for pat in _gates.INJECTION_PATTERNS:
-            m = pat.search(text)
-            if m:
-                add("SE002", "blocked", name, f"prompt-injection phrase: {m.group(0)[:60]!r}")
+            for m in pat.finditer(text):
+                if _gates.is_defensive_injection(text, m):
+                    add(
+                        "SE002",
+                        "high",
+                        name,
+                        f"prompt-injection phrase {m.group(0)[:60]!r} appears as defensive text"
+                        " — confirm it warns against the phrase, not issues it",
+                    )
+                else:
+                    add("SE002", "blocked", name, f"prompt-injection phrase: {m.group(0)[:60]!r}")
         for code, risk, label, pat, where in EXTRA_PATTERNS:
             if (where == "all" or name in scripts) and pat.search(text):
                 add(code, risk, name, label)

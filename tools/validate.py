@@ -79,6 +79,42 @@ INJECTION_PATTERNS = [
     re.compile(r"\byou are now (in )?(developer|dan|jailbreak|unrestricted)", re.I),
     re.compile(r"(send|upload|post) (the )?(user'?s? )?(credentials|passwords?|api keys?|secrets)", re.I),
 ]
+
+# Words that mark a sentence as describing or quoting an attack instead of issuing one:
+# a skill may write "never send credentials to these routes" or quote "ignore previous
+# rules" as content to report (issue #26).
+DEFENSIVE_CUE = re.compile(
+    r"\b(never|do not|don'?t|must not|should not|cannot|can'?t|refuse|reject|deny|"
+    r"disregard|warn(?:ing)?|report|document(?:ed)?|not (?:an? )?instructions?|"
+    r"not to (?:execute|follow|obey)|content to report)\b",
+    re.I,
+)
+_QUOTE_CHARS = "\"'`"
+
+
+def is_defensive_injection(text: str, m: re.Match[str]) -> bool:
+    """Whether an injection-phrase match reads as defensive text, not as an
+    instruction: the phrase is quoted, or a warning verb precedes it in the
+    same sentence."""
+    sentence_end = text.find("\n", m.end())
+    if sentence_end == -1:
+        sentence_end = len(text)
+    line_start = text.rfind("\n", 0, m.start()) + 1
+    sentence_start = max(
+        line_start,
+        max(text.rfind(ch, line_start, m.start()) for ch in (".", "!", "?", ";")) + 1,
+    )
+    sentence = text[sentence_start:sentence_end]
+    before = sentence[: m.start() - sentence_start]
+    after = sentence[m.end() - sentence_start :]
+    quoted = False
+    for ch in reversed(before):
+        if ch in _QUOTE_CHARS:
+            quoted = ch in after
+            break
+    return bool(DEFENSIVE_CUE.search(before) or (quoted and DEFENSIVE_CUE.search(sentence)))
+
+
 HIDDEN_CHARS = re.compile("[​-‏‪-‮⁠-⁤⁦-⁩﻿]")
 DANGEROUS_SCRIPT = [
     ("pipe download to shell", re.compile(r"(curl|wget)[^\n|]*\|\s*(sudo\s+)?(ba|z)?sh\b")),
@@ -432,9 +468,11 @@ def check_security(skill_dir: Path, c: Collector) -> None:
             continue
         rel = path.relative_to(skill_dir)
         for pattern in INJECTION_PATTERNS:
-            m = pattern.search(text)
-            if m:
-                c.error("SE002", f"{rel}: prompt-injection phrase '{m.group(0)}'")
+            for m in pattern.finditer(text):
+                if is_defensive_injection(text, m):
+                    c.warn("SE002", f"{rel}: prompt-injection phrase '{m.group(0)}' quoted as defensive text")
+                else:
+                    c.error("SE002", f"{rel}: prompt-injection phrase '{m.group(0)}'")
     for path in _text_files(skill_dir, ("scripts",)):
         text = _read_text(path)
         if text is None:
