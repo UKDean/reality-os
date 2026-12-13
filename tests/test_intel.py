@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -18,6 +19,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
 from intel import analyze, compose, directory, graph, store  # noqa: E402
+from intel import audit as audit_mod
 from intel import export as export_mod  # noqa: E402
 from intel import inspect as inspect_mod  # noqa: E402
 from intel import install as install_mod  # noqa: E402
@@ -1740,6 +1742,55 @@ class TestEndToEnd(unittest.TestCase):
         self.assertTrue((tmp / "d.html").is_file())
         self.assertEqual(1, len(list((tmp / "c").rglob("*.json"))))
 
+class TestAudit(unittest.TestCase):
+    """Issue #19: `audit` lists what is in the skills folders and never writes anything."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.home, self.state, self.proj = self.tmp / "home", self.tmp / "state", self.tmp / "proj"
+        self.home.mkdir()
+        self.proj.mkdir()
+
+    def audit(self):
+        return audit_mod.audit(home=self.home, project_dir=self.proj, state=self.state, now=NOW)
+
+    def snapshot(self):
+        """Every path under tmp: type, permissions, modification time and contents, without following symlinks."""
+        snap = {}
+        for dirpath, dirnames, filenames in os.walk(self.tmp):
+            for name in dirnames + filenames:
+                p = Path(dirpath) / name
+                st = os.lstat(p)
+                if stat.S_ISLNK(st.st_mode):
+                    snap[str(p)] = ("link", os.readlink(p))
+                elif stat.S_ISDIR(st.st_mode):
+                    snap[str(p)] = ("dir", st.st_mode, st.st_mtime_ns)
+                else:
+                    snap[str(p)] = ("file", st.st_mode, st.st_mtime_ns, p.read_bytes())
+        return snap
+
+    def test_empty_home_lists_nothing_and_writes_nothing(self):
+        before = self.snapshot()
+        self.assertEqual([], self.audit())
+        self.assertEqual(before, self.snapshot())
+        self.assertFalse(self.state.exists())
+
+    def test_lists_skills_symlinks_and_leftovers_without_following(self):
+        skills = self.home / ".claude" / "skills"
+        (skills / "clean").mkdir(parents=True)
+        (skills / "clean" / "SKILL.md").write_text(CLEAN)
+        (skills / ".reality-os-old-abc").mkdir()
+        elsewhere = self.tmp / "elsewhere"
+        elsewhere.mkdir()
+        (skills / "linked").symlink_to(elsewhere, target_is_directory=True)
+        before = self.snapshot()
+        found = {r["name"]: r for r in self.audit()}
+        self.assertEqual(before, self.snapshot())
+        self.assertEqual("skill", found["clean"]["kind"])
+        self.assertEqual("leftover", found[".reality-os-old-abc"]["kind"])
+        self.assertEqual("symlink", found["linked"]["kind"])
+        self.assertEqual(str(elsewhere), found["linked"]["target"])
 
 if __name__ == "__main__":
     unittest.main()
