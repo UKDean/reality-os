@@ -7,7 +7,8 @@
 ## Inputs
 
 - Start with the [repository entry map](../AGENTS.md).
-- Read `intel/registry.py` before changing discovery or source selection.
+- Read `intel/github.py` and `intel/local.py` before changing discovery or source selection.
+- Read `intel/registry.py` and `intel/manage.py` before changing installation, update, rollback or uninstall behavior.
 - Read `intel/store.py` before changing persisted records or index layout.
 - Read `intel/net.py` before changing network access or host policy.
 - Read the related module and its tests before changing another service.
