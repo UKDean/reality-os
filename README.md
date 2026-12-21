@@ -1,6 +1,6 @@
 # REALITY OS
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+[English](README.md) | [简体中文](README.zh-CN.md) | [العربية](README.ar.md)
 
 **Intelligence That Works in the Real World.**
 
